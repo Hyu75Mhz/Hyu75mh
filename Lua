@@ -1,0 +1,119 @@
+--! Estudo de Exploit: Kill Aura Básico (Apenas Zumbis)
+--! Foco: Cliente-side (LocalScript)
+
+local Player = game.Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Define o evento de ataque remoto (Exemplo de como o exploit comunica o ataque ao servidor)
+-- Em um jogo real, este seria o RemoteEvent que o servidor espera para ataques legítimos.
+local AttackEvent = ReplicatedStorage:WaitForChild("RemoteEvents"):WaitForChild("DamageZombie") -- *Ajuste o nome do RemoteEvent do seu jogo*
+
+-- === Configurações do Painel (Variáveis de Controle) ===
+local IsAuraEnabled = false -- Toggle ON/OFF
+local AuraRange = 15        -- Raio de ataque em studs (unidades do Roblox)
+local AttackDelay = 0.5     -- Intervalo entre ataques
+
+-- Função para simular o clique no Toggle do painel
+local function ToggleAura()
+    IsAuraEnabled = not IsAuraEnabled
+    print("Kill Aura Toggle:", IsAuraEnabled and "ATIVADO" or "DESATIVADO")
+end
+
+-- Simulação de um painel simples (pode ser executado via console/comando)
+-- Ex: Chamar ToggleAura() para ligar/desligar
+ToggleAura()
+-- Ex: Mudar AuraRange = 25
+-- ========================================================
+local lastAttackTime = 0
+
+
+
+local function KillAuraLoop()
+
+    if not IsAuraEnabled or os.clock() - lastAttackTime < AttackDelay then
+
+        return -- Sai se estiver desligado ou se o delay não passou
+
+    end
+
+    
+
+    local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+
+    if not HumanoidRootPart then return end
+
+    
+
+    local PlayerPosition = HumanoidRootPart.Position
+
+    local ClosestTarget = nil
+
+    local MinDistance = AuraRange + 1
+
+
+
+    -- Itera sobre todos os objetos no workspace para encontrar alvos
+
+    for _, Object in ipairs(game.Workspace:GetChildren()) do
+
+        -- 1. Verifica se é um objeto do tipo inimigo (Zumbi)
+
+        -- OBS: A forma mais robusta de verificar no seu jogo é usando metadados, tags, ou a estrutura do NPC.
+
+        if Object.Name:find("Zombie") and Object:FindFirstChild("Humanoid") then
+
+            local TargetHRP = Object:FindFirstChild("HumanoidRootPart")
+
+            
+
+            if TargetHRP then
+
+                local Distance = (PlayerPosition - TargetHRP.Position).Magnitude
+
+                
+
+                -- 2. Verifica se está dentro do raio e se é o mais próximo
+
+                if Distance <= AuraRange and Distance < MinDistance then
+
+                    MinDistance = Distance
+
+                    ClosestTarget = Object
+
+                end
+
+            end
+
+        end
+
+    end
+
+    
+
+    -- 3. Ataque o alvo (Simulação do envio do pacote de ataque)
+
+    if ClosestTarget then
+
+        -- *ISSO É O PONTO CHAVE PARA ANÁLISE DE SEGURANÇA*
+
+        -- O exploit chama o RemoteEvent do jogo, enviando o alvo.
+
+        -- O servidor deve sempre verificar se o ataque é válido (distância, linha de visão, cooldown, etc.)
+
+        AttackEvent:FireServer(ClosestTarget)
+
+        print("Aura Atacou:", ClosestTarget.Name, "a uma distância de:", math.floor(MinDistance), "studs.")
+
+        lastAttackTime = os.clock()
+
+    end
+
+end
+
+
+
+-- Garante que o loop seja executado continuamente
+
+RunService.Heartbeat:Connect(KillAuraLoop)
